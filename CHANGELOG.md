@@ -8,6 +8,15 @@ spellings such as `0.1.0b1` so Home Assistant and Python tooling agree.
 
 ## [Unreleased]
 
+## [0.1.0b5] — 2026-10-28
+
+- Add count-only tracking diagnostics for canonical venue labels, pickup sources,
+  optional-endpoint failure categories and HTTP statuses. Preserve backoff and
+  clear failure summaries on recovery/terminal cleanup; never log exception text.
+- Add a tested dynamic active-order map example adapted from a real dashboard,
+  including simultaneous orders, renamed entities, missing GPS and live-only pins.
+- Document arrival-notification safeguards, the installed-versus-loaded version
+  distinction, and an evidence-based HACS default-list preparation checklist.
 - Prefer validated `order_details.venue_coordinates` for the opt-in pickup pin.
   Public venue JSON-LD remains a fallback when order geometry is unavailable;
   valid order geometry avoids the extra request and public-page redirects.

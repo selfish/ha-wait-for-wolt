@@ -185,3 +185,69 @@ def test_poll_intervals_discover_new_orders_promptly() -> None:
     """Bound discovery latency so short orders can trigger automations."""
     assert timedelta(seconds=30) == ACTIVE_UPDATE_INTERVAL
     assert timedelta(minutes=1) == IDLE_UPDATE_INTERVAL
+
+
+@pytest.mark.parametrize(
+    ("error", "category", "status"),
+    [
+        (WoltAuthenticationError("private-token", status=403), "authentication", 403),
+        (WoltRateLimitError("private-token", status=429), "rate_limit", 429),
+        (WoltConnectionError("private-address", status=404), "connection", 404),
+        (WoltConnectionError("private-address"), "connection", None),
+        (WoltInvalidPayloadError("private-payload"), "invalid_payload", None),
+    ],
+)
+async def test_rich_failure_diagnostics_survive_backoff_and_clear_on_recovery(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    category: str,
+    status: int | None,
+) -> None:
+    """Keep safe reason codes during backoff without exposing payloads in logs."""
+    import logging
+    from unittest.mock import patch
+
+    api = AsyncMock(spec=WoltApi)
+    api.fetch_orders.return_value = [
+        {"purchase_id": "private-order", "status": "preparing"}
+    ]
+    api.fetch_order_details.side_effect = error
+    coordinator = make_coordinator(hass, api)
+    caplog.set_level(
+        logging.DEBUG, logger="custom_components.wait_for_wolt.coordinator"
+    )
+    with patch(
+        "custom_components.wait_for_wolt.coordinator.monotonic", return_value=100
+    ):
+        await coordinator._async_update_data()
+        await coordinator._async_update_data()
+    assert coordinator.rich_tracking_failures == {"private-order": (category, status)}
+    api.fetch_order_details.assert_awaited_once()
+    assert "private-" not in caplog.text
+    api.fetch_order_details.side_effect = None
+    api.fetch_order_details.return_value = {}
+    with patch(
+        "custom_components.wait_for_wolt.coordinator.monotonic", return_value=1000
+    ):
+        await coordinator._async_update_data()
+    assert coordinator.rich_tracking_failures == {}
+
+
+async def test_terminal_order_clears_rich_failure_diagnostics(
+    hass: HomeAssistant,
+) -> None:
+    """Do not report old optional failures after an order ends."""
+    api = AsyncMock(spec=WoltApi)
+    api.fetch_orders.return_value = [
+        {"purchase_id": "private-order", "status": "preparing"}
+    ]
+    api.fetch_order_details.side_effect = WoltConnectionError("private-address")
+    coordinator = make_coordinator(hass, api)
+    await coordinator._async_update_data()
+    assert coordinator.rich_tracking_failures
+    api.fetch_orders.return_value = [
+        {"purchase_id": "private-order", "status": "delivered"}
+    ]
+    await coordinator._async_update_data()
+    assert coordinator.rich_tracking_failures == {}
