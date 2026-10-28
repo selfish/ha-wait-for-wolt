@@ -59,6 +59,10 @@ async def test_diagnostics_expose_counts_without_credentials_or_order_pii(
         },
     )
     coordinator.last_update_success = True
+    coordinator.rich_tracking_failures = {
+        "private-purchase-id": ("authentication", 403),
+        "private-other-order": ("invalid_payload", None),
+    }
     coordinator.update_interval = timedelta(seconds=30)
     entry.runtime_data = WoltRuntimeData(Mock(), coordinator)
 
@@ -78,6 +82,12 @@ async def test_diagnostics_expose_counts_without_credentials_or_order_pii(
         "Private item",
     ):
         assert private_value not in serialized
+    assert diagnostics["tracking"] == {
+        "named_active_order_count": 0,
+        "pickup_coordinate_sources": {},
+        "rich_failure_categories": {"authentication": 1, "invalid_payload": 1},
+        "rich_http_status_counts": {"403": 1},
+    }
     assert diagnostics["coordinator"] == {
         "last_update_success": True,
         "known_order_count": 1,
@@ -85,3 +95,55 @@ async def test_diagnostics_expose_counts_without_credentials_or_order_pii(
         "rich_detail_count": 1,
         "update_interval_seconds": 30,
     }
+
+
+async def test_diagnostics_before_first_snapshot(hass: HomeAssistant) -> None:
+    """An unloaded/failed first poll has no snapshot and no private data to emit."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    coordinator = Mock(data=None, update_interval=None, last_update_success=False)
+    coordinator.rich_tracking_failures = {}
+    entry.runtime_data = WoltRuntimeData(Mock(), coordinator)
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    assert result["coordinator"]["known_order_count"] == 0
+    assert result["coordinator"]["active_order_count"] == 0
+    assert result["coordinator"]["update_interval_seconds"] is None
+    assert result["tracking"]["named_active_order_count"] == 0
+
+
+async def test_diagnostics_count_sources_without_values(hass: HomeAssistant) -> None:
+    """Unknown future source/reason strings are not a path for payload leakage."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    coordinator = Mock(last_update_success=True, update_interval=timedelta(seconds=30))
+    coordinator.rich_tracking_failures = {
+        "private-id": ("private-error", "private-status")
+    }
+    coordinator.data = WoltCoordinatorData(
+        orders={"private-id": {"venue": {"name": "Private cafe"}}},
+        active_order_ids=frozenset({"private-id"}),
+        details={},
+        pickups={
+            "private-id": {
+                "latitude": 12.345,
+                "longitude": 67.89,
+                "coordinate_source": "wolt_order_details",
+            },
+            "other": {"latitude": 12.345, "longitude": 67.89},
+            "future": {
+                "latitude": 12.345,
+                "longitude": 67.89,
+                "coordinate_source": "Private source",
+            },
+        },
+    )
+    entry.runtime_data = WoltRuntimeData(Mock(), coordinator)
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    assert result["tracking"] == {
+        "named_active_order_count": 1,
+        "pickup_coordinate_sources": {"wolt_order_details": 1, "wolt_venue_json_ld": 1},
+        "rich_failure_categories": {},
+        "rich_http_status_counts": {},
+    }
+    serialized = json.dumps(result)
+    assert "private" not in serialized.lower()
+    assert "12.345" not in serialized
+    assert "67.89" not in serialized

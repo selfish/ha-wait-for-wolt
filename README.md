@@ -6,8 +6,9 @@ order's normalized status and estimated arrival time, refreshes browser-derived
 Wolt credentials when needed, and can optionally monitor selected venues for
 availability and delivery estimates.
 
-The integration deliberately does not expose item lists, payment details,
-addresses, order identifiers, or raw Wolt responses as entity attributes. It is
+The integration deliberately does not expose item lists, raw payment objects,
+addresses, or raw Wolt responses as entity attributes. Stable purchase identities
+identify each order; validated scalar facts and opt-in amounts are documented below. It is
 not affiliated with or endorsed by Wolt and relies on Wolt's private consumer
 web API, which may change without notice.
 
@@ -157,6 +158,54 @@ their saved values. Entering a new refresh token while leaving access blank safe
 bootstraps a new access token. If Wolt rejects the saved credentials, Home Assistant
 opens a reauthentication flow.
 
+## Active-order map example
+
+This is the dynamic **auto-entities → map** pattern used in a real home dashboard,
+with private order IDs removed. Install the optional
+[auto-entities card](https://github.com/thomasloven/lovelace-auto-entities) in HACS
+first; it is a dashboard dependency, not required by Wait for Wolt itself.
+Enable **Tracking maps**, then enable the pickup/destination entities you want.
+
+<!-- active-delivery-map:start -->
+```yaml
+type: custom:auto-entities
+card_param: entities
+card:
+  type: map
+  auto_fit: true
+  hours_to_show: 0
+filter:
+  template: >-
+    {% set ns = namespace(entities=['zone.home']) %}
+    {% for entity in integration_entities('wait_for_wolt') %}
+      {% if entity.startswith('sensor.')
+            and states(entity) not in ['unknown', 'unavailable']
+            and state_attr(entity, 'order_status_type') == 'IN_PROGRESS'
+            and state_attr(entity, 'route_point_type') in ['courier', 'pickup', 'destination']
+            and is_number(state_attr(entity, 'latitude'))
+            and is_number(state_attr(entity, 'longitude')) %}
+        {% set ns.entities = ns.entities + [entity] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.entities | to_json }}
+```
+<!-- active-delivery-map:end -->
+
+- Finds each new order automatically, including simultaneous orders and renamed
+  entity IDs. Excludes terminal routes and entities without coordinates.
+- Keeps **Home** visible when idle. `zone.home` is a reference, **not** a fabricated
+  Wolt destination. Remove it from the list if you only want Wolt-supplied points.
+- Keeps venue-specific entity labels; do not override each marker with a generic
+  `name: Courier` or emoji if you want to distinguish venues.
+- Uses live points only (`hours_to_show: 0`), rather than showing courier trails.
+  This does not disable recorder: consult the privacy guidance above.
+- A courier pin appears only when Wolt supplies a usable courier location and
+  permits it for this order. A home-only map is not evidence of a broken poll.
+
+See [dashboard and automation guidance](docs/DASHBOARD.md) for naming,
+arrival-notification safety and troubleshooting. The example template is exercised
+by the Home Assistant tests, not just checked as YAML.
+
 ## How it works
 - The integration refreshes the bearer token automatically.
 - The coordinator polls every 30 seconds while an order is active and every
@@ -167,9 +216,9 @@ opens a reauthentication flow.
 - Each in-progress purchase gets a device with a stable enum status sensor and a
   timestamp ETA sensor, plus a numeric delivery-minutes sensor. Legacy `wolt_<id>`
   identities migrate to delivery/minutes, never status. New unique IDs are scoped
-  to the config entry. Order identifiers, venue labels, item lists, payment values, addresses,
-  and raw API payloads are intentionally not exposed in user-facing device names or
-  entity attributes.
+  to the config entry. Venue labels and stable purchase identities identify the
+  relevant order; raw item lists, addresses, payment objects and API payloads are
+  not exposed. Opt-in financial entities expose only validated scalar amounts.
 - New orders placed while Home Assistant is running are discovered automatically within the polling interval.
 - If you configure `venue_ids`, sensors poll the public venue endpoint every five
   minutes, report whether it is open, and expose delivery price and estimates when

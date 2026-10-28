@@ -61,6 +61,8 @@ class WoltDataUpdateCoordinator(DataUpdateCoordinator[WoltCoordinatorData]):
         self.api = api
         self.entry = entry
         self._rich_retry: dict[str, tuple[float, int]] = {}
+        # Values are closed support codes, never exception text or Wolt payloads.
+        self.rich_tracking_failures: dict[str, tuple[str, int | None]] = {}
         self._rich_tracking_warning_logged = False
 
     async def _async_update_data(self) -> WoltCoordinatorData:
@@ -85,6 +87,11 @@ class WoltDataUpdateCoordinator(DataUpdateCoordinator[WoltCoordinatorData]):
                 for key, value in self._rich_retry.items()
                 if key in active_order_ids
             }
+            self.rich_tracking_failures = {
+                key: value
+                for key, value in self.rich_tracking_failures.items()
+                if key in active_order_ids
+            }
             for order_id in sorted(active_order_ids):
                 try:
                     retry_at, failures = self._rich_retry.get(order_id, (0, 0))
@@ -93,12 +100,32 @@ class WoltDataUpdateCoordinator(DataUpdateCoordinator[WoltCoordinatorData]):
                     else:
                         details[order_id] = await self.api.fetch_order_details(order_id)
                         self._rich_retry.pop(order_id, None)
+                        self.rich_tracking_failures.pop(order_id, None)
                 except (
                     WoltAuthenticationError,
                     WoltRateLimitError,
                     WoltConnectionError,
                     WoltInvalidPayloadError,
-                ):
+                ) as err:
+                    failure_type = (
+                        "authentication"
+                        if isinstance(err, WoltAuthenticationError)
+                        else "rate_limit"
+                        if isinstance(err, WoltRateLimitError)
+                        else "connection"
+                        if isinstance(err, WoltConnectionError)
+                        else "invalid_payload"
+                    )
+                    status = getattr(err, "status", None)
+                    status = (
+                        status if type(status) is int and 100 <= status <= 599 else None
+                    )
+                    self.rich_tracking_failures[order_id] = (failure_type, status)
+                    _LOGGER.debug(
+                        "Optional Wolt tracking failed: category=%s http_status=%s",
+                        failure_type,
+                        status,
+                    )
                     # The summary remains useful while the optional rich endpoint
                     # is unavailable, forbidden, limited, or has not populated a
                     # newly placed order. Authentication for the primary orders
