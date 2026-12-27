@@ -192,7 +192,7 @@ def test_poll_intervals_discover_new_orders_promptly() -> None:
     [
         (WoltAuthenticationError("private-token", status=403), "authentication", 403),
         (WoltRateLimitError("private-token", status=429), "rate_limit", 429),
-        (WoltConnectionError("private-address", status=404), "connection", 404),
+        (WoltConnectionError("private-address", status=404), "http", 404),
         (WoltConnectionError("private-address"), "connection", None),
         (WoltInvalidPayloadError("private-payload"), "invalid_payload", None),
     ],
@@ -251,3 +251,74 @@ async def test_terminal_order_clears_rich_failure_diagnostics(
     ]
     await coordinator._async_update_data()
     assert coordinator.rich_tracking_failures == {}
+
+
+@pytest.mark.parametrize(
+    ("error", "category", "schedule"),
+    [
+        (
+            WoltConnectionError("private-transport"),
+            "connection",
+            [60, 120, 240, 300, 300],
+        ),
+        (
+            WoltConnectionError("private-http", status=503),
+            "http",
+            [60, 120, 240, 300, 300],
+        ),
+        (
+            WoltRateLimitError("private-limit", status=429),
+            "rate_limit",
+            [120, 240, 480, 900, 900],
+        ),
+        (
+            WoltInvalidPayloadError("private-payload"),
+            "invalid_payload",
+            [60, 120, 240, 300, 300],
+        ),
+    ],
+)
+async def test_primary_poll_backoff_diagnostics_and_reset(
+    hass, error, category, schedule, caplog
+):
+    from custom_components.wait_for_wolt.coordinator import WoltRuntimeData
+    from custom_components.wait_for_wolt.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    api = AsyncMock(spec=WoltApi)
+    coordinator = make_coordinator(hass, api)
+    coordinator.entry.runtime_data = WoltRuntimeData(api, coordinator)
+    api.fetch_orders.return_value = []
+    await coordinator.async_refresh()
+    api.fetch_orders.side_effect = error
+    for seconds in schedule:
+        await coordinator.async_refresh()
+        assert coordinator.retry_seconds == seconds
+        assert not coordinator.last_update_success
+    result = await async_get_config_entry_diagnostics(hass, coordinator.entry)
+    assert result["polls"]["categories"] == {category: len(schedule)}
+    assert result["polls"]["failures"] == len(schedule)
+    assert result["polls"]["last_success_utc"]
+    assert "private-" not in str(result) and "private-" not in caplog.text
+    api.fetch_orders.side_effect = None
+    await coordinator.async_refresh()
+    assert coordinator.recoveries == 1 and coordinator.retry_seconds == 0
+    assert coordinator.last_recovery_seconds is not None
+    assert coordinator.poll_successes == 2 and coordinator.last_update_success
+    assert coordinator.update_interval == IDLE_UPDATE_INTERVAL
+
+
+async def test_shorter_active_poll_backoff(hass):
+    api = AsyncMock(spec=WoltApi)
+    api.fetch_orders.return_value = [
+        {"purchase_id": "example", "order_status_type": "IN_PROGRESS"}
+    ]
+    api.fetch_order_details.return_value = {}
+    coordinator = make_coordinator(hass, api)
+    await coordinator.async_refresh()
+    api.fetch_orders.side_effect = WoltConnectionError("offline")
+    for seconds in (30, 60, 120, 120):
+        with pytest.raises(UpdateFailed) as exc:
+            await coordinator._async_update_data()
+        assert exc.value.retry_after == seconds

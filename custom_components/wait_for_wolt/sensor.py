@@ -34,7 +34,7 @@ from .const import (
     DEFAULT_NAME,
     DOMAIN,
 )
-from .coordinator import WoltDataUpdateCoordinator
+from .coordinator import WoltDataUpdateCoordinator, confirmed_terminal, failure_category
 from .facts import item_count, money, summary_total
 
 _LOGGER = logging.getLogger(__name__)
@@ -267,11 +267,16 @@ async def async_setup_entry(
 
     async_setup_tracking(hass, entry, async_add_entities)
 
+    restore = True
+
     @callback
     def async_add_new_orders() -> None:
+        nonlocal restore
         registry = er.async_get(hass)
         candidate_order_ids = set(coordinator.data.active_order_ids)
-        for order_id in coordinator.data.orders:
+        # Only startup needs a registry reconciliation. Subsequent polls look
+        # at active orders only; historical rows cannot resurrect a retired group.
+        for order_id in coordinator.data.orders if restore else ():
             if any(
                 _owned_registry_entity(
                     registry,
@@ -288,6 +293,7 @@ async def async_setup_entry(
             ):
                 candidate_order_ids.add(order_id)
 
+        restore = False
         new_order_ids = candidate_order_ids - known_order_ids
         if not new_order_ids:
             return
@@ -306,12 +312,25 @@ async def async_setup_entry(
                             "delivery_fee",
                             "service_fee",
                         )
+                        if (
+                            kind != "item_count"
+                            and entry.options.get("financial_sensors") is True
+                            and order_id in coordinator.data.active_order_ids
+                        )
+                        or _owned_registry_entity(
+                            registry,
+                            entry.entry_id,
+                            _order_unique_id(entry.entry_id, order_id, kind),
+                        )
+                        is not None
                     ),
                 )
             )
         async_add_entities(entities)
 
     async_add_new_orders()
+    if runtime.retention is not None:
+        runtime.retention.forget.append(known_order_ids.discard)
     entry.async_on_unload(coordinator.async_add_listener(async_add_new_orders))
 
 
@@ -355,7 +374,8 @@ class WoltOrderEntity(CoordinatorEntity[WoltDataUpdateCoordinator], SensorEntity
     @property
     def available(self) -> bool:
         """Remain available while the order exists in the shared snapshot."""
-        return super().available and self.order_id in self.coordinator.data.orders
+        order = self.coordinator.data.orders.get(self.order_id)
+        return order is not None and (super().available or confirmed_terminal(order))
 
     @property
     def _order_data(self) -> dict[str, Any]:
@@ -422,8 +442,11 @@ class WoltOrderStatusSensor(WoltOrderEntity):
             if self.order_id in self.coordinator.data.active_order_ids
             else {}
         )
-        paid_at = _parse_eta(details.get("payment_time"))
         attrs = super().extra_state_attributes
+        count = item_count(self.coordinator.data.orders.get(self.order_id, {}))
+        if count is not None:
+            attrs["item_count"] = count
+        paid_at = _parse_eta(details.get("payment_time"))
         if paid_at is not None:
             attrs["payment_time"] = paid_at.isoformat()
         return attrs
@@ -473,7 +496,9 @@ class WoltOrderFactSensor(WoltOrderEntity):
         self._attr_device_class = (
             None if kind == "item_count" else SensorDeviceClass.MONETARY
         )
-        self._attr_entity_registry_enabled_default = kind == "item_count"
+        self._attr_entity_registry_enabled_default = kind == "item_count" or (
+            coordinator.entry.options.get("financial_sensors") is True
+        )
 
     def _amount(self) -> tuple[Decimal | None, str | None]:
         if self.kind == "total":
@@ -513,6 +538,7 @@ class WoltVenueSensor(SensorEntity):
         self._attr_extra_state_attributes = {}
         self._attr_available = False
         self._attr_icon = "mdi:store"
+        self._outage = False
 
     @property
     def native_value(self):
@@ -523,12 +549,19 @@ class WoltVenueSensor(SensorEntity):
             details = await self.api.fetch_venue_details(self.slug)
         except WoltApiError as err:
             self._attr_available = False
-            _LOGGER.warning("Unable to update a configured Wolt venue: %s", err)
+            if not self._outage:
+                _LOGGER.info("Wolt venue unavailable (%s)", failure_category(err))
+            self._outage = True
             return
         if not details:
             self._attr_available = False
-            _LOGGER.warning("Configured Wolt venue details were not found")
+            if not self._outage:
+                _LOGGER.info("Wolt venue unavailable (missing data)")
+            self._outage = True
             return
+        if self._outage:
+            _LOGGER.info("Wolt venue recovered")
+            self._outage = False
 
         venue = details.get("venue") or details.get("venue_info") or {}
         self._attr_available = True

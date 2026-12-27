@@ -102,7 +102,7 @@ async def test_initial_active_order_is_added_once(hass: HomeAssistant) -> None:
 
     assert add_entities.call_count == 2
     entities = add_entities.call_args.args[0]
-    assert [entity.order_id for entity in entities] == [order_id] * 6
+    assert [entity.order_id for entity in entities] == [order_id] * 2
     assert [type(entity) for entity in entities[:2]] == [
         WoltOrderStatusSensor,
         WoltOrderEtaSensor,
@@ -134,7 +134,7 @@ async def test_coordinator_listener_discovers_only_new_orders(
     assert add_entities.call_count == 1
     assert [entity.order_id for entity in add_entities.call_args.args[0]] == [
         order_id,
-    ] * 6
+    ] * 2
 
 
 async def test_order_entities_are_typed_scoped_and_privacy_safe() -> None:
@@ -363,7 +363,7 @@ async def test_inactive_legacy_order_is_migrated_and_restored(
     assert migrated is not None
     assert migrated.unique_id == f"{entry.entry_id}_{order_id}_delivery"
     entities = add_entities.call_args.args[0]
-    assert len(entities) == 6
+    assert len(entities) == 2
     status = next(
         entity for entity in entities if isinstance(entity, WoltOrderStatusSensor)
     )
@@ -403,7 +403,7 @@ async def test_inactive_scoped_order_is_restored_after_restart(
     await async_setup_entry(hass, entry, add_entities)
 
     entities = add_entities.call_args.args[0]
-    assert len(entities) == 6
+    assert len(entities) == 2
     status = next(
         entity for entity in entities if isinstance(entity, WoltOrderStatusSensor)
     )
@@ -547,3 +547,22 @@ async def test_venue_missing_availability_is_unknown() -> None:
     await sensor.async_update()
     assert sensor.available
     assert sensor.native_value is None
+
+
+async def test_venue_outage_is_logged_once_and_safe(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO)
+    api = AsyncMock(spec=WoltApi)
+    api.fetch_venue_details.side_effect = [
+        WoltConnectionError("private-venue"),
+        WoltConnectionError("private-venue"),
+        {"venue": {"online": True}},
+    ]
+    sensor = WoltVenueSensor(api, "entry", "private-venue", "test")
+    for _ in range(3):
+        await sensor.async_update()
+    assert sensor.available
+    assert caplog.messages.count("Wolt venue unavailable (connection)") == 1
+    assert caplog.messages.count("Wolt venue recovered") == 1
+    assert "private-venue" not in caplog.text

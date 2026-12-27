@@ -27,7 +27,7 @@ The destination marker uses only Wolt's actual GeoJSON dropoff coordinates, mark
 Consider excluding location entities from Recorder.
 
 Raw orders, addresses, item lists, payment instruments and courier identity are
-not published. New per-order total and fee entities are disabled by default;
+not published. New per-order total and fee entities are opt-in;
 product quantity is available without publishing item names. Existing private
 Recorder history is not automatically purged.
 
@@ -39,6 +39,14 @@ Recorder history is not automatically purged.
   from ETA or distance. Arrival automation should use a valid ETA/minutes fallback.
 - Authentication still needs a browser-derived refresh token; there is no public
   consumer OAuth flow, and no CAPTCHA bypass or credential scraping is provided.
+
+## Upgrading to 0.1.0b5
+
+- Existing quantities and amount sensors retain their registry identities and enabled settings. New orders expose `item_count` on status. The financial option controls creation, not existing entities. Disable existing ones separately if needed.
+- Default retention is seven days after first confirmed completion. Set **0** to disable both hourly and manual removal. A stale or failed refresh cannot authorize removal. Active, missing, malformed, shared, customized, exposed or detectably referenced groups are skipped. A never-returned purchase outside the upstream history window may remain indefinitely. A label or custom name protects the entire device. Check external clients, dynamic templates and integrations not covered by Home Assistant’s related search.
+- The private account-local retention store contains purchase identifiers and first terminal observation timestamps. It is not included in integration diagnostics. Removing the account removes the store. Treat backups as sensitive.
+- For older installations the optional history check requires Recorder status history at the cutoff and no intervening active or unknown states. Temporary unavailable gaps are allowed. Use the preview first. Removing a device is not undone by installing an older ZIP: preserve a backup before cleanup. The integration will not recreate it from inactive API history. A genuinely active order can be rediscovered.
+- Diagnostics show counters since load, failure categories, retry delays, time of last successful poll and last outage duration. Historical facts no longer toggle unavailable on an order-list outage. Active locations are suppressed. Rate limits back off to 15 minutes; ordinary failures to 2 minutes while active and 5 minutes while idle. A rejected credential still triggers reauthentication.
 
 ## Rollback
 

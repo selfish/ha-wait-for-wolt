@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 from decimal import Decimal
 from typing import Any
@@ -111,7 +110,7 @@ def dropoff_coordinates(details: dict[str, Any]) -> tuple[float, float] | None:
     if not isinstance(coordinates, list) or len(coordinates) != 2:
         return None
     lon, lat = coordinates
-    if any(type(x) not in (float, int) or not math.isfinite(x) for x in (lat, lon)):
+    if any(type(x) not in (float, int) for x in (lat, lon)):
         return None
     if not -90 <= lat <= 90 or not -180 <= lon <= 180:
         return None

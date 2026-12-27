@@ -8,7 +8,18 @@ spellings such as `0.1.0b1` so Home Assistant and Python tooling agree.
 
 ## [Unreleased]
 
-## [0.1.0b5] — 2026-10-28
+## [0.1.0b5] — 2026-12-27
+
+- **Upgrade notice:** completed order devices and their sensors now retire after
+  seven days of confirmed completion. Configure 0 to keep them. Existing orders
+  start their clock on upgrade. Preview `wait_for_wolt.cleanup_orders` before
+  optionally using older Recorder evidence. Back up before removing anything.
+- Create three sensors per new order by default. Item quantity moves to status;
+  financial sensors are opt-in. Preserve existing entity settings and identity.
+- Keep confirmed terminal facts stable through outages, clear live location data
+  when unavailable, bound retries and report connection loss/recovery once.
+- Add Marketplace installation guidance, light and dark branding and a packaged
+  Core smoke test for first setup, reauthentication and retirement.
 
 - Add count-only tracking diagnostics for canonical venue labels, pickup sources,
   optional-endpoint failure categories and HTTP statuses. Preserve backoff and

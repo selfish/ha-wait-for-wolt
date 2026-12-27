@@ -25,6 +25,8 @@ async def async_get_config_entry_diagnostics(
         if category in {
             "authentication",
             "rate_limit",
+            "http",
+            "timeout",
             "connection",
             "invalid_payload",
         }:
@@ -39,9 +41,31 @@ async def async_get_config_entry_diagnostics(
                 pickup.get(key) is not None for key in ("latitude", "longitude")
             ):
                 sources[source] += 1
+    operational = {}
+    if isinstance(coordinator.poll_successes, int):
+        operational = {
+            "polls": {
+                "successes": coordinator.poll_successes,
+                "failures": sum(coordinator.poll_errors.values()),
+                "categories": dict(coordinator.poll_errors),
+                "http_status_counts": dict(coordinator.poll_statuses),
+                "consecutive_failures": coordinator.failures,
+                "recoveries": coordinator.recoveries,
+                "last_recovery_seconds": coordinator.last_recovery_seconds,
+                "retry_seconds": coordinator.retry_seconds,
+                "last_success_utc": coordinator.last_success.isoformat()
+                if coordinator.last_success
+                else None,
+            },
+            "retention": dict(coordinator.retention_counts),
+        }
     return {
+        **operational,
         "options": {
-            "tracking_maps": entry.options.get("tracking_maps") is True,
+            "tracking_maps": entry.options.get(
+                "tracking_maps", entry.data.get("tracking_maps")
+            )
+            is True,
         },
         "coordinator": {
             "last_update_success": coordinator.last_update_success,

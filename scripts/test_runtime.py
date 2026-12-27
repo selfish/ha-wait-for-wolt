@@ -25,6 +25,9 @@ if __name__ == "__main__":
                 "3.14",
                 "--with",
                 f"pytest-homeassistant-custom-component=={harness}",
+                # Newer habluetooth removed recover_adapter, still patched by these harnesses.
+                "--with",
+                "habluetooth==6.26.5",
                 "python",
                 "-c",
                 code,

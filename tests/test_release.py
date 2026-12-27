@@ -50,6 +50,13 @@ def test_release_archive_is_clean_and_checksum_matches(tmp_path: Path) -> None:
         names = bundle.namelist()
     assert "manifest.json" in names
     assert "__init__.py" in names
-    assert "brand/icon.png" in names
+    assert {
+        "services.yaml",
+        "retention.py",
+        "brand/icon.png",
+        "brand/icon@2x.png",
+        "brand/logo.png",
+        "brand/dark_logo.png",
+    } <= set(names)
     assert not any(name.startswith("wait_for_wolt/") for name in names)
     assert not any("__pycache__" in name or name.endswith(".pyc") for name in names)

@@ -187,7 +187,10 @@ class WoltOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
                 if v.strip()
             ]
 
-            options = {CONF_VENUE_IDS: venue_ids}
+            options = {**self.config_entry.options, CONF_VENUE_IDS: venue_ids}
+            for key in ("retention_days", "financial_sensors"):
+                if key in user_input:
+                    options[key] = user_input[key]
             if "tracking_maps" in user_input:
                 options["tracking_maps"] = user_input["tracking_maps"]
             elif "tracking_maps" in self.config_entry.options:
@@ -248,6 +251,14 @@ class WoltOptionsFlowHandler(config_entries.OptionsFlowWithConfigEntry):
                 vol.Optional(CONF_VENUE_IDS, default=current): TextSelector(
                     {"multiline": True}
                 ),
+                vol.Optional(
+                    "retention_days",
+                    default=self.config_entry.options.get("retention_days", 7),
+                ): vol.All(vol.Coerce(int), vol.Range(min=0, max=365)),
+                vol.Optional(
+                    "financial_sensors",
+                    default=self.config_entry.options.get("financial_sensors", False),
+                ): bool,
                 vol.Optional(
                     "tracking_maps",
                     default=self.config_entry.options.get(
