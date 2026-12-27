@@ -75,7 +75,14 @@ coordinates.
 ## Useful diagnostics, not private payload dumps
 
 Download diagnostics from the integration's menu before opening a support issue.
-The custom `data` section contains counts only:
+The custom `data` section contains operational summaries, not raw orders:
+
+- `polls`: successes, failures by category and HTTP status, last success in UTC,
+  consecutive failures, retry delay, recovery count and last outage duration in
+  seconds. Counters reset when the entry loads.
+- `retention`: retained and confirmed terminal counts, age threshold, and the
+  eligible count at the last cleanup check. Use the action preview for a current
+  count after reference and customization checks.
 
 - `coordinator`: success, known/active order counts, rich-detail count and interval.
 - `tracking.named_active_order_count`: separates missing venue payloads from

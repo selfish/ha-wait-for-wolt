@@ -56,7 +56,7 @@ before assuming the fix persists. Never apply it blindly to another HACS version
 
 Use a release ZIP, never a working checkout or GitHub's **Source code (zip)**.
 The fixed-name `wait_for_wolt.zip` contains component files at its root. The
-current beta is **v0.1.0b5**; there is no stable release yet. This path does not
+example uses **v0.1.0b5**; check Releases for newer versions. This path does not
 require modifying HACS. Home Assistant 2026.7.0 or newer is required.
 
 1. Make a Home Assistant backup. If upgrading, preserve the currently installed
