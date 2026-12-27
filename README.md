@@ -93,6 +93,13 @@ the least-privileged practical flow currently available. The project will adopt 
 first-party consumer OAuth/device flow if Wolt publishes one.
 
 
+<details>
+<summary>What the setup form looks like</summary>
+
+![Blank Connect Wolt form in Home Assistant, with only the refresh token required](docs/images/setup.png)
+
+</details>
+
 ## Configuration
 
 Orders are labeled by their venue, including simultaneous deliveries. The scalar

@@ -1,6 +1,7 @@
 {
   "domain": "wait_for_wolt",
   "name": "Wait for Wolt",
+  "after_dependencies": ["lovelace", "recorder", "search"],
   "categories": ["productivity_information.shopping_groceries"],
   "codeowners": ["@selfish"],
   "config_flow": true,
