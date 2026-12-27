@@ -94,7 +94,7 @@ recover while the primary summary keeps working. A historical error count alone
 is not evidence of a current outage: check its last timestamp and current poll.
 
 Review the entire downloaded diagnostics envelope before sharing: Home Assistant
-adds framework metadata outside this integration's count-only `data` section.
+adds framework metadata outside this integration's sanitized `data` section (counts, timestamps and settings).
 Never post a HAR, raw payload, private location screenshot or credential dump.
 
 ## References
