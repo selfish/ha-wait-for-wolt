@@ -129,6 +129,11 @@ jobs:
           cmp "dist/wait_for_wolt-${COMMIT_SHA}.zip" dist/wait_for_wolt.zip
           printf 'commit=%s\n' "${COMMIT_SHA}" > "dist/wait_for_wolt-${COMMIT_SHA}.metadata"
           python -m zipfile -l "dist/wait_for_wolt-${COMMIT_SHA}.zip"
+      - name: Exercise packaged setup, reauthentication and cleanup on Core 2026.12.3
+        run: |
+          docker run --rm --entrypoint python \
+            -v "$PWD/scripts/core_smoke.py:/smoke.py:ro" -v "$PWD/dist:/build:ro" \
+            ghcr.io/home-assistant/home-assistant:2026.12.3 /smoke.py /build/wait_for_wolt.zip
       - name: Upload review artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

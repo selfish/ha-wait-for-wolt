@@ -21,7 +21,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import WoltDataUpdateCoordinator
+from .coordinator import WoltDataUpdateCoordinator, confirmed_terminal
 from .privacy import is_purchase_id, location_allowed
 
 
@@ -128,11 +128,15 @@ class WoltTrackingSensor(CoordinatorEntity[WoltDataUpdateCoordinator], SensorEnt
 
     @property
     def active(self) -> bool:
-        return self.order_id in self.coordinator.data.active_order_ids
+        return (
+            self.coordinator.last_update_success
+            and self.order_id in self.coordinator.data.active_order_ids
+        )
 
     @property
     def available(self) -> bool:
-        return super().available and self.order_id in self.coordinator.data.orders
+        order = self.coordinator.data.orders.get(self.order_id)
+        return order is not None and (super().available or confirmed_terminal(order))
 
     def _attributes(self) -> dict[str, Any]:
         from .sensor import extract_order_eta, normalize_order_status
@@ -179,6 +183,8 @@ class WoltTrackingSensor(CoordinatorEntity[WoltDataUpdateCoordinator], SensorEnt
         if self.kind != "delivery":
             attrs.update(route_point_type=self.kind, coordinate_source="unavailable")
         if not self.active:
+            if status_type == "IN_PROGRESS":
+                attrs["order_status_type"] = "UNKNOWN"
             return attrs  # Never leave stale coordinates/arrival flags on completion.
         if self.kind != "delivery":
             if not self.allow_location:
@@ -259,11 +265,20 @@ def async_setup_tracking(
     known: set[tuple[str, str]] = set()
     registry = er.async_get(hass)
 
+    restore = True
+
     @callback
     def discover() -> None:
         entities: list[SensorEntity] = []
-        order_ids = set(coordinator.data.orders)
-        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+        nonlocal restore
+        order_ids = set(
+            coordinator.data.orders if restore else coordinator.data.active_order_ids
+        )
+        for item in (
+            er.async_entries_for_config_entry(registry, entry.entry_id)
+            if restore
+            else ()
+        ):
             if item.platform != DOMAIN or item.domain != "sensor":
                 continue
             uid = item.unique_id
@@ -279,6 +294,7 @@ def async_setup_tracking(
                     if is_purchase_id(order_id):
                         order_ids.add(order_id)
                     break
+        restore = False
         for order_id in sorted(order_ids):
             for kind in ("delivery", "pickup", "destination"):
                 if (order_id, kind) in known:
@@ -326,5 +342,12 @@ def async_setup_tracking(
         if entities:
             async_add_entities(entities)
 
+    @callback
+    def forget(order_id: str) -> None:
+        for kind in ("delivery", "pickup", "destination"):
+            known.discard((order_id, kind))
+
+    if entry.runtime_data.retention is not None:
+        entry.runtime_data.retention.forget.append(forget)
     discover()
     entry.async_on_unload(coordinator.async_add_listener(discover))

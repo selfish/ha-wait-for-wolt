@@ -30,11 +30,11 @@ The same version must appear in:
 5. Merge to `main`; do not release from a side branch.
 6. Create and push an annotated `v<version>` tag at the exact `main` head.
 7. The release workflow re-runs all gates, verifies the tag points at current `main`, creates the archive/checksum/metadata set, and creates a full GitHub release. Prerelease versions are marked as prereleases automatically.
-8. Verify a fresh HACS custom-repository install and upgrade using the full GitHub release.
+8. Verify a fresh Marketplace custom-repository install and upgrade using the full GitHub release.
 
 Never create a GitHub release manually after a failed workflow. Correct the cause, update the version if an immutable tag was already published, and rerun from a new tag.
 
-## HACS default
+## Marketplace catalog
 
 Default-store submission happens only after:
 
@@ -45,7 +45,7 @@ Default-store submission happens only after:
 - complete public documentation and approved brand asset.
 
 The integration is not country-limited, so `hacs.json` deliberately has no `country` key.
-See the [HACS submission preparation checklist](HACS_SUBMISSION.md) for upstream
+See the [Marketplace submission checklist](HACS_SUBMISSION.md) for upstream
 requirements, exact-candidate evidence and the separate project launch gates.
 A valid local `brand/icon.png` satisfies the current HACS brand-path check; an
 upstream HA brands submission is optional when that local asset is present.

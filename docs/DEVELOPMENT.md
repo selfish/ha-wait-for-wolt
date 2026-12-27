@@ -63,5 +63,13 @@ head commit as `wait_for_wolt-<commit>.zip`. The workflow artifact also includes
 - `wait_for_wolt-<commit>.sha256`, containing the SHA-256 checksum;
 - `wait_for_wolt-<commit>.metadata`, identifying the source commit.
 
-The artifact is for manual review in a disposable Home Assistant instance. CI does
-not install it, publish a release, or modify a live Home Assistant system.
+CI also exercises the package on a disposable Core 2026.12.3 container, with
+synthetic Wolt responses and no account credentials. It does not change a live
+system. To run the same flow, including reauthentication and retirement:
+
+```sh
+python scripts/build_release.py
+docker run --rm --entrypoint python -v "$PWD/scripts/core_smoke.py:/smoke.py:ro" -v "$PWD/dist:/build:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /smoke.py /build/wait_for_wolt.zip
+```
+
+This checks the extracted ZIP, not the Marketplace download or real Wolt login.

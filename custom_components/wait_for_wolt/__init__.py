@@ -20,6 +20,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import WoltDataUpdateCoordinator, WoltRuntimeData
+from .retention import Retention, register_cleanup, store_for
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.platform_only_config_schema(DOMAIN)
@@ -31,7 +32,8 @@ def _entry_snapshot(entry: ConfigEntry) -> dict[str, dict]:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up via YAML (handled by the sensor platform)."""
+    """Register integration-level actions, including when entries are unloaded."""
+    register_cleanup(hass)
     return True
 
 
@@ -72,6 +74,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = WoltRuntimeData(api, coordinator)
     try:
         await coordinator.async_config_entry_first_refresh()
+        entry.runtime_data.retention = Retention(hass, entry)
+        await entry.runtime_data.retention.start()
         entry.async_on_unload(entry.add_update_listener(async_reload_entry))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
@@ -93,3 +97,8 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if hass.data.get(DOMAIN, {}).get(entry.entry_id) == _entry_snapshot(entry):
         return
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Forget the private terminal clock when its account is removed."""
+    await store_for(hass, entry).async_remove()

@@ -159,7 +159,7 @@ class WoltApi:
                             status=response.status,
                         )
                     if response.status == 429:
-                        raise WoltRateLimitError("Wolt rate limit reached")
+                        raise WoltRateLimitError("Wolt rate limit reached", status=429)
                     if response.status >= 400:
                         raise WoltConnectionError(
                             f"Wolt request failed with status {response.status}",

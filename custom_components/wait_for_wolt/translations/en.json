@@ -47,10 +47,14 @@
           "bearer_token": "Access Token (optional)",
           "refresh_token": "Refresh Token",
           "venue_ids": "Venue IDs",
-          "tracking_maps": "Enable location attributes for all orders"
+          "tracking_maps": "Enable location attributes for all orders",
+          "retention_days": "Days to keep completed orders",
+          "financial_sensors": "Create amount and fee sensors for new orders"
         },
         "data_description": {
-          "tracking_maps": "Publishes courier/pickup/dropoff coordinates to Home Assistant history. Off by default; legacy locations are preserved only for their existing order. Turning this off removes location attributes."
+          "tracking_maps": "Publishes courier/pickup/dropoff coordinates to Home Assistant history. Off by default; legacy locations are preserved only for their existing order. Turning this off removes location attributes.",
+          "retention_days": "Default: 7 days. Set 0 to disable cleanup. Active, referenced and customized orders are protected.",
+          "financial_sensors": "Amounts may appear in history. Existing per-entity settings are preserved."
         }
       }
     }
@@ -86,6 +90,26 @@
       },
       "order_service_fee": {
         "name": "Service fee"
+      }
+    }
+  },
+  "services": {
+    "cleanup_orders": {
+      "name": "Clean up completed orders",
+      "description": "Retire confirmed terminal purchases past the retention window. Preview by default.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Select a loaded Wait for Wolt account."
+        },
+        "dry_run": {
+          "name": "Preview only",
+          "description": "Return counts without removing any entities or devices."
+        },
+        "use_history": {
+          "name": "Check older status history",
+          "description": "Use local Recorder status history as additional completion evidence for older installations."
+        }
       }
     }
   }

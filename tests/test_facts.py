@@ -133,7 +133,8 @@ async def test_fact_entities_privacy_units_and_terminal_cleanup(hass, maps):
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-        assert state("item_count").state == "5"
+        assert state("item_count") is None
+        assert state("status").attributes["item_count"] == 5
         assert Decimal(state("total").state) == Decimal("10.99")
         assert state("total").attributes["unit_of_measurement"] == "ILS"
         assert Decimal(state("delivery_fee").state) == 1
@@ -162,7 +163,7 @@ async def test_fact_entities_privacy_units_and_terminal_cleanup(hass, maps):
             assert "latitude" not in state("destination").attributes
 
 
-async def test_optional_financial_entities_are_disabled_by_default(hass):
+async def test_optional_financial_entities_are_absent_by_default(hass):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={"bearer_token": "synthetic", "refresh_token": "synthetic"},
@@ -191,11 +192,7 @@ async def test_optional_financial_entities_are_disabled_by_default(hass):
             eid = registry.async_get_entity_id(
                 "sensor", DOMAIN, f"{entry.entry_id}_{oid}_{kind}"
             )
-            assert (
-                registry.async_get(eid).disabled_by
-                is er.RegistryEntryDisabler.INTEGRATION
-            )
-            assert hass.states.get(eid) is None
+            assert eid is None
 
 
 @pytest.mark.parametrize("scoped", [False, True])

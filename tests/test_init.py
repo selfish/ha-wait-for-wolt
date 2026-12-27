@@ -99,7 +99,7 @@ async def test_config_entry_setup_rotation_reload_and_unload(
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert cancel_listener.call_count == 2  # status/ETA and compatibility discovery
+    assert cancel_listener.call_count == 3  # retention plus two discovery listeners
 
 
 async def test_transient_first_refresh_enters_setup_retry(

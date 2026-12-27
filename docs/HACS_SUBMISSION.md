@@ -1,57 +1,19 @@
-# HACS default-list preparation
+# Home Assistant Marketplace catalog submission
 
-Wait for Wolt is currently installed as a **custom repository**. Passing the HACS
-Action is not default-list inclusion, nor proof of the downloader working. No
-submission has been made by this checklist.
+[Official catalog guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) · [Integration packaging](https://contributors.home-assistant.io/marketplace/guides/integrations/) · [Validation](https://contributors.home-assistant.io/marketplace/reference/validation/) · [HACS transition](https://hacs.xyz/docs/marketplace/)
 
-## Current upstream requirements
+Checked 2026-12-27. The built-in Marketplace (Core 2026.11+) kept the HACS catalog and `hacs.json`. **Add from link is not a catalog listing.** A connected GitHub account and HA administrator are needed for a custom repository. Once accepted, existing custom installations become catalog installations automatically.
 
-Checked against [HACS inclusion documentation](https://www.hacs.xyz/docs/publish/include/)
-on 2026-10-28:
+## Submission procedure
 
-- Public, active GitHub repository with description, issues and topics.
-- Identifiable OSI-approved license (this repository uses MIT).
-- Valid integration manifest, unique domain and `hacs.json` with a name.
-- Local `custom_components/wait_for_wolt/brand/icon.png` **or** a matching HA brands
-  entry. The local brand path is supported; an upstream brands PR is not mandatory
-  when the local icon satisfies the validator. Original visual design remains a
-  project quality gate, separate from the file-existence check.
-- Passing HACS Action **without ignores** and Hassfest; then a full GitHub release,
-  not just a Git tag. HACS documents a release requirement; our decision to wait
-  for a stable release is a project release gate, not a quoted HACS rule.
-- Submission by the owner/major contributor, from a personal fork with maintainer
-  edits enabled. Add `selfish/ha-wait-for-wolt` alphabetically to `integration` in
-  a new branch from current `hacs/default` `master`, and fill out its actual PR
-  template truthfully. Do not use a prohibited personal credential to submit it.
-- Country restrictions must be declared when applicable. The implementation is
-  not Israel-specific, so no country restriction is claimed. Actual testing in
-  other markets remains limited; do not present that as worldwide validation.
+1. Verify the public repository description, topics, issues, README, MIT license, domain, manifest, compatibility floor and local `brand/icon.png`. No Home Assistant or official Wolt mark. The integration is not country-restricted; testing in other markets is limited.
+2. Run **HACS validation** (`hacs/action`, category `integration`, no `ignore`) and **Hassfest** on the final main commit. Save both job links. Then publish a full GitHub release, not a bare tag. Verify `wait_for_wolt.zip` from that release. Waiting for a stable version is also a project gate.
+3. Check [existing submissions](https://github.com/hacs/default/pulls?q=is%3Apr+ha-wait-for-wolt) and the current [integration list](https://github.com/hacs/default/blob/master/integration). Only the owner or a major contributor may submit. Fork **hacs/default** to that person’s GitHub account, not an organization. Create a branch from current `master` and insert `"selfish/ha-wait-for-wolt"` alphabetically into the root JSON array `integration`. Change nothing else.
+4. Open a PR against `hacs/default:master` with maintainer edits enabled. Complete the [live PR template](https://github.com/hacs/default/blob/master/.github/PULL_REQUEST_TEMPLATE.md) truthfully: checklist, release URL and both successful job URLs. **Do not request reviewers.** Review can take months. Fix feedback and mark ready again if moved to draft.
 
-Repository structure, MIT licensing, full beta releases, Hassfest and no-ignore
-HACS checks are in place. That is a preparation baseline, **not an assertion that
-all submission gates are closed**. CI links, release SHA and canary evidence must
-refer to the exact candidate being submitted, not an older passing build.
+## Project launch gates
 
-## Project gates before submission
-
-Track these in [issue #42](https://github.com/selfish/ha-wait-for-wolt/issues/42):
-
-- [ ] Demonstrate clean install/upgrade with an **unmodified supported HACS**.
-  Production has used a documented explicit HACS 2.0.5 downloader repair. A local
-  patch is not a prerequisite we should ask new users to accept silently.
-- [ ] Finish original small-size/light/dark branding and sanitized screenshots.
-  Existing icon-file validation alone is not visual-design review.
-- [ ] Exercise new-user refresh-token setup and forced reauthentication. Current
-  setup is browser-token based, not Wolt-supported OAuth or phone/email login.
-- [ ] Observe discovery, named simultaneous orders, ETA/arrival, allowed route
-  points, terminal cleanup and notification consumers on the exact stable candidate.
-  Do not order food or expose a withheld courier merely to satisfy a test gate.
-- [ ] Verify backup, published ZIP/checksum, normal HACS install, persisted ledger,
-  loaded manifest version after restart, and rollback. Installed files and the
-  HACS ledger are not proof that the new Python code is running.
-- [ ] Publish a stable full release with candidate-specific evidence, then obtain
-  the owner's sign-off on the factual submission. Do not submit an upstream PR
-  under an identity lacking owner/major-contributor authority.
+Track [issue #42](https://github.com/selfish/ha-wait-for-wolt/issues/42). Exercise the actual Marketplace downloader, fresh install, upgrade, rollback, first-run and reauthentication, a real active delivery, terminal cleanup, map/notification consumers, and sanitized onboarding screenshots. Use the exact candidate for evidence. Simulated API tests, an extracted ZIP and an old patched HACS installation do not replace these checks. Do not create a purchase to test this project.
 
 ## Candidate evidence template
 
@@ -61,7 +23,7 @@ Record only non-sensitive outcomes:
 Candidate tag / main SHA:
 HACS Action and Hassfest URLs (no ignored checks):
 Release ZIP checksum verified:
-Fresh HACS version / unmodified install and upgrade result:
+Fresh Marketplace version / unmodified install and upgrade result:
 HA version / loaded manifest version after restart:
 Backup and rollback verified:
 Real-order naming / ETA / route / terminal / notification results:

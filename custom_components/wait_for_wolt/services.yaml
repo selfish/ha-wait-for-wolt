@@ -1,0 +1,15 @@
+cleanup_orders:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: wait_for_wolt
+    dry_run:
+      default: true
+      selector:
+        boolean:
+    use_history:
+      default: false
+      selector:
+        boolean:

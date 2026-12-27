@@ -26,14 +26,14 @@ customer payloads, purchase IDs or coordinates belong in this repository.
   metadata, explicit event allowlist and the at-most-three-minute arrival window.
   A stale estimate is not an arrival event. Courier assignment and heading remain
   attributes; no invented progress percentage or extra event is inferred.
-- **Item count:** sum `items[].count`, excluding option quantities. Invalid or
+- **Item count** (`item_count` on status; older sensors are retained): sum `items[].count`, excluding option quantities. Invalid or
   missing quantities yield unknown, not a guessed number of array entries. This
   describes product quantities, not weights or a count of modifiers.
-- **Order total (disabled by default):** `telemetry.end_amount` is integer minor
+- **Order total (opt-in):** `telemetry.end_amount` is integer minor
   units, verified against the displayed total for all 50 audited summaries.
   Only unambiguous observed ILS/EUR display formats are accepted; other formats
   remain unknown. Do not substitute `total_price_share`, discounts or credits.
-- **Delivery fee / service fee (disabled by default):** integer `delivery_price`
+- **Delivery fee / service fee (opt-in):** integer `delivery_price`
   and `service_fee` from `order_details`, with an explicit recognized `currency`.
   Missing, malformed, negative or ambiguous amounts remain unknown. These are
   active-order facts, not account aggregates, and clear when rich data disappears.

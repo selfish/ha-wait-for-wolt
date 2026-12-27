@@ -13,7 +13,7 @@ you have given it a custom name. Custom names and entity IDs survive updates.
 Map-marker `options.name` overrides this label: remove generic names if you want
 to distinguish two orders from different venues.
 
-**A successful download is not a running upgrade.** HACS's `installed_version`
+**A successful download is not a running upgrade.** The Marketplace or HACS `installed_version`
 and the files on disk can be newer than Python modules still running in HA.
 After installing an update, restart Home Assistant. An entry reload alone is not
 a reliable way to replace imported Python modules. Check the version in the

@@ -1,5 +1,7 @@
 # Wait for Wolt
 
+![Wait for Wolt delivery clock](custom_components/wait_for_wolt/brand/icon.png)
+
 **Wait for Wolt** is an unofficial Home Assistant custom integration for
 tracking active Wolt deliveries. It creates automation-friendly sensors for an
 order's normalized status and estimated arrival time, refreshes browser-derived
@@ -26,9 +28,10 @@ web API, which may change without notice.
 - A typed **delivery minutes** sensor for each active order, retaining legacy
   automation targets rather than converting them into text status sensors.
 - Opt-in courier and pickup locations, refreshed through the shared coordinator.
-- Product quantity count (excluding modifiers), plus optional per-order total,
-  delivery fee and service fee sensors. Financial sensors are disabled by default;
-  enable them individually from the entity settings if wanted.
+- Product quantity (excluding modifiers) in the status sensor’s `item_count`
+  attribute. **Configure → Financial sensors** creates total, delivery fee and
+  service fee sensors for active orders only when enabled. Existing sensors
+  keep their settings; previously disabled ones still need enabling individually.
 
 Location history is sensitive. Under **Configure**, enable locations only if you
 want them stored in Home Assistant history. Existing locations are grandfathered
@@ -48,18 +51,19 @@ not modifier counts or weights. Payment time is a status attribute only when Wol
 supplies an explicit timestamp; localized display dates are not guessed.
 See the [source audit](docs/DATA_SOURCES.md) for provenance and remaining limits.
 
-## Installation via HACS
-Requires Home Assistant 2026.7.0 or newer.
+<!-- ha-marketplace:exclude-start -->
+## Install from the Marketplace
 
-1. Add this repository as a custom repository in [HACS](https://hacs.xyz/).
-2. Install the latest **Wait for Wolt** GitHub release and restart Home Assistant.
+[![Open Wait for Wolt in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=selfish&repository=ha-wait-for-wolt&category=integration)
 
-Release builds use versioned tags such as `v0.1.0b2`. Beta versions are opt-in
-validation builds and are not promoted to production without the canary matrix.
-HACS 2.0.5 can construct an incorrect release-asset URL for these ZIP releases;
-see [installation troubleshooting](docs/INSTALLATION.md) for the verified manual
-fallback. Repository validation and container canaries do not prove HACS download
-success.
+1. **Home Assistant 2026.11+**: as an administrator, connect GitHub in **Settings → Marketplace**. Use the badge or **Add from link** with `https://github.com/selfish/ha-wait-for-wolt` and type **Integration**. This is a custom repository, not a default catalog listing.
+2. Select the beta in the version picker. **Include pre-releases** opts into subsequent betas. Install and restart Home Assistant.
+3. For a first installation, open **Settings → Devices & services → Add integration → Wait for Wolt**. Installing files does not add an account. On upgrade, keep your existing entry.
+
+On Home Assistant 2026.7.0–2026.10 use HACS custom repositories instead.
+[Manual installation and troubleshooting](docs/INSTALLATION.md) covers the legacy
+HACS 2.0.5 download issue. Its workaround does **not** apply to Marketplace.
+<!-- ha-marketplace:exclude-end -->
 
 ## Authentication
 
@@ -81,34 +85,8 @@ credential locally:
    (usually <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>).
 2. Under the **Application** (or **Storage**) tab, open the cookies for
    `https://wolt.com`.
-3. In the **Console** paste the snippet below to print the needed values
-   without digging through the storage menus:
-
-   ```js
-   (() => {
-     const getCookie = (name) => document.cookie.split('; ').find(row => row.startsWith(name + '='))?.split('=')[1];
-     const decode = (name) => {
-       const raw = getCookie(name);
-       if (!raw) return undefined;
-       try { return JSON.parse(decodeURIComponent(raw)); }
-       catch { return decodeURIComponent(raw); }
-     };
-     const access = decode('__wtoken');
-     const refresh = decode('__wrtoken');
-     console.log('SESSION_ID (optional):', getCookie('__woltUid'));
-     console.log('ACCESS_TOKEN:', access?.accessToken ?? access?.access_token ?? access);
-     console.log('REFRESH_TOKEN:', refresh?.refreshToken ?? refresh?.refresh_token ?? refresh);
-   })();
-   ```
-
-   Copy the refresh token. The access token can reduce the first setup request but
-   is optional. `SESSION_ID` is also optional:
-   accounts without analytics consent may not have `__woltUid`, and authenticated
-   order requests work without that header. If a token is not printed, inspect an
-   authenticated Wolt network request instead.
-4. Paste the refresh token into Home Assistant. Treat it like a password; the
-   integration stores it in the config entry, rotates it when Wolt does, and never
-   logs it.
+3. Find the refresh credential (`__wrtoken` when present). If the stored value is a JSON object, use the refresh-token value, not the whole object. Browser storage varies; if it is missing, sign in again on the official site. Do not paste scripts into the console, export a HAR, or send anyone your cookies.
+4. Enter the refresh token in the setup form on your own Home Assistant. Leave the other credentials blank unless needed. A session ID is not required for accounts without analytics consent. To replace expired credentials use the reauthentication prompt, not a second account.
 
 This is still a browser-derived private credential, not supported Wolt OAuth. It is
 the least-privileged practical flow currently available. The project will adopt a
@@ -122,7 +100,8 @@ Orders are labeled by their venue, including simultaneous deliveries. The scalar
 entity IDs and custom names are preserved on upgrade. Venue labels are visible in
 Home Assistant and may be retained by recorder/history. Raw items, addresses and
 payment objects are not exposed, and location consent is unchanged. Diagnostics
-remain count-only.
+include counts, timestamps, retry delays and failure categories, not private payloads.
+
 Add the integration from Home Assistant's **Add Integration** menu. This is the
 supported configuration path and keeps rotated Wolt credentials durable across
 Home Assistant restarts.
@@ -158,11 +137,33 @@ their saved values. Entering a new refresh token while leaving access blank safe
 bootstraps a new access token. If Wolt rejects the saved credentials, Home Assistant
 opens a reauthentication flow.
 
+## Keep completed orders for seven days
+
+By default a new purchase creates **three** sensors: status, ETA and delivery
+minutes. Maps add two markers; financial sensors add three amounts. A failed
+poll makes active data unavailable rather than leaving stale ETAs or locations
+on the map. Confirmed terminal facts stay available through a failed poll.
+
+Under **Configure**, set retention to 1–365 days, or **0** to keep orders.
+Every hour, the integration checks for complete, unreferenced order groups past
+the cutoff. The clock starts when this version first sees a confirmed terminal
+status, not at purchase time. It never treats a missing order as delivered.
+A dashboard, automation or external application that builds entity IDs at runtime
+may not be detectable. Give a device a custom name or label to keep it.
+
+Administrators can preview **Developer tools → Actions → Wait for Wolt: Clean up
+completed orders** (`wait_for_wolt.cleanup_orders`). Select the account and keep
+**Preview only** on to see counts. **Check older status history** also considers
+orders Recorder confirms were already finished at the cutoff. Back up first:
+turning preview off removes eligible devices and entities, including disabled
+ones. It does not purge Recorder history or cancel an order. See
+[migration and safeguards](docs/MIGRATION.md).
+
 ## Active-order map example
 
 This is the dynamic **auto-entities → map** pattern used in a real home dashboard,
 with private order IDs removed. Install the optional
-[auto-entities card](https://github.com/thomasloven/lovelace-auto-entities) in HACS
+[auto-entities card](https://github.com/thomasloven/lovelace-auto-entities) in the Marketplace
 first; it is a dashboard dependency, not required by Wait for Wolt itself.
 Enable **Tracking maps**, then enable the pickup/destination entities you want.
 

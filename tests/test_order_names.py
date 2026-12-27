@@ -67,7 +67,6 @@ async def test_two_orders_names_contract_and_reload(hass):
                 "destination",
                 "status",
                 "eta",
-                "item_count",
             ]:
                 eid = registry.async_get_entity_id(
                     "sensor", DOMAIN, f"{entry.entry_id}_{oid}_{kind}"

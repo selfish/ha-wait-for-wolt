@@ -1,8 +1,10 @@
 {
   "domain": "wait_for_wolt",
   "name": "Wait for Wolt",
+  "categories": ["productivity_information.shopping_groceries"],
   "codeowners": ["@selfish"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "documentation": "https://github.com/selfish/ha-wait-for-wolt",
   "integration_type": "service",
   "iot_class": "cloud_polling",
